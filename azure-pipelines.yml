@@ -1,0 +1,110 @@
+trigger: none
+
+pool:
+  name: ratnesh-pool
+
+parameters:
+- name: Build
+  type: boolean
+  default: true
+
+- name: Scan
+  type: boolean
+  default: false
+
+- name: Deploy
+  type: boolean
+  default: false
+
+stages:
+- stage: Build
+  displayName: Terraform init plan validate
+  jobs:
+  - job: Terraform_init
+    displayName: Terraform init
+    steps:
+    - task: TerraformTask@5
+      inputs:
+        provider: 'azurerm'
+        command: 'init'
+        workingDirectory: '$(System.DefaultWorkingDirectory)/environment/dev'
+        backendServiceArm: 'ratnesh-sc'
+        backendAzureRmOverrideSubscriptionID: '22135bdc-d3fd-4095-9a18-2094dab79b13'
+        backendAzureRmResourceGroupName: 'test-rg'
+        backendAzureRmStorageAccountName: 'rajstorage112233'
+        backendAzureRmContainerName: 'rajcontainer'
+        backendAzureRmKey: 'ratnesh.tfstate'
+
+  - job: Terraform_plan
+    displayName: Terraform plan
+    dependsOn: Terraform_init
+    steps:
+    - task: TerraformTask@5
+      inputs:
+        provider: 'azurerm'
+        command: 'init'
+        workingDirectory: '$(System.DefaultWorkingDirectory)/environment/dev'
+        backendServiceArm: 'ratnesh-sc'
+        backendAzureRmOverrideSubscriptionID: '22135bdc-d3fd-4095-9a18-2094dab79b13'
+        backendAzureRmResourceGroupName: 'test-rg'
+        backendAzureRmStorageAccountName: 'rajstorage112233'
+        backendAzureRmContainerName: 'rajcontainer'
+        backendAzureRmKey: 'ratnesh.tfstate'
+    - task: TerraformTask@5
+      inputs:
+        provider: 'azurerm'
+        command: 'plan'
+        workingDirectory: '$(System.DefaultWorkingDirectory)/environment/dev'
+        environmentServiceNameAzureRM: 'ratnesh-sc'
+        environmentAzureRmOverrideSubscriptionID: '22135bdc-d3fd-4095-9a18-2094dab79b13'
+
+  - job: Terraform_validate
+    displayName: Terraform validate
+    dependsOn: Terraform_init
+    steps:
+    - task: TerraformTask@5
+      inputs:
+        provider: 'azurerm'
+        command: 'validate'
+        workingDirectory: '$(System.DefaultWorkingDirectory)/environment/dev'
+
+- stage: Scan
+  displayName: Infra scan
+  dependsOn: Build
+  jobs:
+  - job: tfsec
+    displayName: tfsec scan
+    continueOnError: true
+    steps:
+    - task: tfsec@1
+      inputs:
+        version: 'v1.26.0'
+        dir: '$(System.DefaultWorkingDirectory)/environment/dev'
+
+- stage: Deploy
+  displayName: Infra deploy
+  dependsOn: Build
+  jobs:
+  - job: terraform_apply
+    displayName: terraform apply
+    steps:
+    - task: TerraformTask@5
+      inputs:
+        provider: 'azurerm'
+        command: 'init'
+        workingDirectory: '$(System.DefaultWorkingDirectory)/environment/dev'
+        backendServiceArm: 'ratnesh-sc'
+        backendAzureRmOverrideSubscriptionID: '22135bdc-d3fd-4095-9a18-2094dab79b13'
+        backendAzureRmResourceGroupName: 'test-rg'
+        backendAzureRmStorageAccountName: 'rajstorage112233'
+        backendAzureRmContainerName: 'rajcontainer'
+        backendAzureRmKey: 'ratnesh.tfstate'
+    - task: TerraformTask@5
+      inputs:
+        provider: 'azurerm'
+        command: 'apply'
+        commandOptions: '--auto-approve'
+        environmentServiceNameAzureRM: 'ratnesh-sc'
+        environmentAzureRmOverrideSubscriptionID: '22135bdc-d3fd-4095-9a18-2094dab79b13'
+    
+  
